@@ -3,7 +3,6 @@ using Quicksand.network;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Server;
-using Vintagestory.Client.NoObf;
 
 namespace Quicksand;
 
@@ -24,7 +23,6 @@ public class QuicksandModSystem : ModSystem
         this.api = api;
         base.Start(api);
         api.RegisterBlockClass("BlockQuicksand", typeof(BlockQuicksand));
-        BlockQuicksand.staminaEnabled = api.ModLoader.IsModEnabled("vigor");
         if (api.Network.GetChannel("quicksand") == null)
         {
             api.Network.RegisterChannel("quicksand")
@@ -47,7 +45,7 @@ public class QuicksandModSystem : ModSystem
             .GetChannel("quicksand")
             .SetMessageHandler<ConfigMessage>(OnConfigReceived);
         overlay = new QuicksandOverlay(capi);
-        capi.Gui.RegisterDialog(this.overlay);
+        capi.Event.RegisterRenderer(overlay, EnumRenderStage.Ortho, "QuicksandBlindnessOverlay");
     }
 
     private void OnConfigReceived(ConfigMessage configMessage)//Client side
@@ -107,9 +105,6 @@ public class QuicksandModSystem : ModSystem
                 struggleDrain = Config.struggleDrain,
                 blindEnabled = Config.blindEnabled }, fromPlayer);
     }
-    
-    
-
 
     private QuicksandConfig LoadConfig(ICoreAPI api)
     {

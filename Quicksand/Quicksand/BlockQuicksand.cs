@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using Quicksand.Compat;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
@@ -12,40 +11,12 @@ namespace Quicksand;
 
 public class BlockQuicksand : Block
 {
-    private float stillSinkSpeed = 0.002f;
-    private float maxSinkSpeed = 0.007f;
-    private float climbSpeed = 0.004f;
-    private float maxHorizontalSpeed = 0.05f;
-    private float friction = 0.99f;
-    private float struggleDrain = 20f;
-    private bool blindEnabled = true;
-    internal static bool staminaEnabled = false;
-    private QuicksandOverlay overlay;
-    
     private QuicksandModSystem modSystem;
     public override void OnLoaded(ICoreAPI api)
     {
         base.OnLoaded(api);
-
         
         modSystem = api.ModLoader.GetModSystem<QuicksandModSystem>();
-        ApplyConfig();
-        
-        if (api.Side == EnumAppSide.Client)
-        {
-            overlay = modSystem.overlay;
-        }
-    }
-
-    private void ApplyConfig()
-    {
-        stillSinkSpeed = QuicksandModSystem.Config.stillSinkSpeed;
-        maxSinkSpeed = QuicksandModSystem.Config.maxSinkSpeed;
-        climbSpeed = QuicksandModSystem.Config.climbSpeed;
-        maxHorizontalSpeed = QuicksandModSystem.Config.maxHorizontalSpeed;
-        friction = QuicksandModSystem.Config.friction;
-        struggleDrain = QuicksandModSystem.Config.struggleDrain;
-        blindEnabled = QuicksandModSystem.Config.blindEnabled;
     }
 
     public override void OnEntityInside(IWorldAccessor world, Entity entity, BlockPos pos)
@@ -61,14 +32,14 @@ public class BlockQuicksand : Block
         bool exhausted = false;
         bool climbing = controls != null && controls.Jump;
         bool wading = controls != null && controls.TriesToMove;
-        double targetVerticalSpeed = climbing ? climbSpeed : -SinkSpeed(controls);
+        double targetVerticalSpeed = climbing ? QuicksandModSystem.Config.climbSpeed : -SinkSpeed(controls);
 
         Vec3d motion = entity.Pos.Motion;
         
         StaminaCompat.StaminaCost(api, entity, climbing);
         exhausted = StaminaCompat.IsExhausted(api, entity);
         
-        motion.Y = exhausted ? 3 * -stillSinkSpeed : (wading ? 2 * -stillSinkSpeed : targetVerticalSpeed);
+        motion.Y = exhausted ? 3 * -QuicksandModSystem.Config.stillSinkSpeed : (wading ? 2 * -QuicksandModSystem.Config.stillSinkSpeed : targetVerticalSpeed);
         if (entity.ApplyGravity)
         {
             float gravityTick = world.Side == EnumAppSide.Client ? 1f / 60f : GlobalConstants.PhysicsFrameTime;
@@ -76,14 +47,14 @@ public class BlockQuicksand : Block
         }
         entity.OnGround = false;
         double horLength = Math.Sqrt(motion.X * motion.X + motion.Z * motion.Z);
-        if (climbing ? horLength > maxHorizontalSpeed / 4 : horLength > maxHorizontalSpeed)
+        if (climbing ? horLength > QuicksandModSystem.Config.maxHorizontalSpeed / 4 : horLength > QuicksandModSystem.Config.maxHorizontalSpeed)
         {
-            double scale = climbing ? maxHorizontalSpeed / (4 * horLength) : maxHorizontalSpeed / horLength;
+            double scale = climbing ? QuicksandModSystem.Config.maxHorizontalSpeed / (4 * horLength) : QuicksandModSystem.Config.maxHorizontalSpeed / horLength;
             motion.X *= climbing ? scale / 2 : scale;
             motion.Z *= climbing ? scale / 2 : scale;
         }
-        motion.X *= friction;
-        motion.Z *= friction;
+        motion.X *= QuicksandModSystem.Config.friction;
+        motion.Z *= QuicksandModSystem.Config.friction;
 
         if (world.Side == EnumAppSide.Server && IsEyeInside(entity, pos))
         {
@@ -91,13 +62,12 @@ public class BlockQuicksand : Block
             if (breathe != null) breathe.HasAir = false;
         }
         //checking the entity is a player to avoid other entities causing player blindness
-        if (world.Side == EnumAppSide.Client && entity is EntityPlayer player && blindEnabled)
+        if (world.Side == EnumAppSide.Client && entity is EntityPlayer player && QuicksandModSystem.Config.blindEnabled)
         {
             //Only the client player should trigger blindness for the player
             if (player.PlayerUID == ((ICoreClientAPI)world.Api).World.Player.PlayerUID)
             {
-                if (!overlay.IsOpened()) overlay.TryOpen();
-                overlay.alpha = IsEyeInside(entity, pos) ? 1f : Math.Max(GetAlpha(entity, pos), overlay.alpha);
+                modSystem.overlay.alpha = IsEyeInside(entity, pos) ? 1f : Math.Max(GetAlpha(entity, pos), modSystem.overlay.alpha);
             }
         }
     }
@@ -131,7 +101,7 @@ public class BlockQuicksand : Block
     {
         double struggle = 0;
         if (controls != null && controls.TriesToMove) struggle = controls.Sprint ? 1.0 : 0.5;
-        return stillSinkSpeed + (maxSinkSpeed - stillSinkSpeed) * struggle;
+        return QuicksandModSystem.Config.stillSinkSpeed + (QuicksandModSystem.Config.maxSinkSpeed - QuicksandModSystem.Config.stillSinkSpeed) * struggle;
     }
 
     public override bool TryPlaceBlockForWorldGen(IBlockAccessor blockAccessor, BlockPos pos, BlockFacing onBlockFace, IRandom worldgenRandom, BlockPatchAttributes? attributes = null)
